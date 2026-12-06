@@ -1,31 +1,21 @@
-# Readiness monitoring, not synthetic warming or a high-availability guarantee.
-name: CycloNet readiness monitoring
+name: Keep Alive
 on:
   schedule:
-    # Daily check at 06:00 UTC (avoids exhausting Render free hours and GitHub Actions runner minutes)
-    - cron: '0 6 * * *'
+    - cron: "0 0 * * *"
   workflow_dispatch:
-permissions:
-  contents: read
-concurrency:
-  group: readiness-monitor
-  cancel-in-progress: false
+
 jobs:
-  readiness:
+  keep-alive:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Set up Python
+        uses: actions/setup-python@42375524e23c412d93fb67b49658b44040712c75 # v5.4.0
         with:
-          python-version: '3.11'
-      - name: Verify frontend and backend readiness
-        run: python scripts/check_readiness.py > readiness.json
-      - uses: actions/upload-artifact@v4
-        if: always()
+          python-version: "3.12"
+      - name: Run keep-alive script
+        run: python scripts/keep_alive.py
+      - uses: actions/upload-artifact@65c4c4a1ddee5b72f698fdd19549f0f0fb45cf08 # v4.6.0
         with:
-          name: readiness-result
-          path: readiness.json
-      - name: Mark unhealthy deployment
-        if: failure()
-        run: echo "::error::Readiness failed. Inspect the artifact and Render logs. Maintainers must enable workflow failure notifications."
+          name: keep-alive-log
+          path: logs/
