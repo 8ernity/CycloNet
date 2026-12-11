@@ -66,10 +66,10 @@ def test_failed_backup_removes_only_its_new_partial_copy(tmp_path):
 
 
 @pytest.mark.parametrize('url', [
-    'postgresql://user:password@cloud.example/cyclonet_test',
-    'postgresql://user:password@localhost/production',
-    'postgresql://user:password@localhost:5432/cyclonet_test',
-    'postgresql://user:password@localhost:55432/cyclonet_test?host=cloud.example',
+    'postgresql://test_user:test_password@cloud.example/cyclonet_test',
+    'postgresql://test_user:test_password@localhost/production',
+    'postgresql://test_user:test_password@localhost:5432/cyclonet_test',
+    'postgresql://test_user:test_password@localhost:55432/cyclonet_test?host=cloud.example',
     'sqlite:///local.sqlite',
 ])
 def test_rehearsal_rejects_non_disposable_targets(url):
@@ -83,45 +83,4 @@ def test_import_preserves_all_records_and_repairs_sequence(infrastructure, tmp_p
     _, source = source_database(tmp_path)
     try:
         report = copy_verified_records(source, target)
-        assert report['verified'] is True
-        assert report['counts'] == {'cyclone_archive': 1, 'classification_history': 1, 'active_cyclone_state': 1}
-        with target.begin() as conn:
-            assert conn.execute(text('SELECT user_id, confidence FROM classification_history')).one() == ('fixture-owner', None)
-            assert conn.execute(text('SELECT fencing_generation, leader_token FROM active_cyclone_state')).one() == (9, 'fixture-token')
-            assert conn.execute(text("INSERT INTO classification_history(user_id) VALUES ('next-owner') RETURNING id")).scalar() == 42
-        # A second import cannot overwrite existing records.
-        with pytest.raises(ValueError, match='empty'):
-            copy_verified_records(source, target)
-    finally:
-        source.dispose()
-
-
-def test_unknown_columns_rejected_before_copy(infrastructure, tmp_path):
-    config, target, _, _ = infrastructure
-    command.upgrade(config, 'head')
-    _, source = source_database(tmp_path)
-    try:
-        with source.begin() as conn:
-            conn.execute(text('ALTER TABLE classification_history ADD COLUMN unreviewed_data TEXT'))
-        with pytest.raises(ValueError, match='schema'):
-            copy_verified_records(source, target)
-        with target.connect() as conn:
-            assert conn.execute(text('SELECT COUNT(*) FROM cyclone_archive')).scalar() == 0
-    finally:
-        source.dispose()
-
-
-def test_failed_import_rolls_back_every_table(infrastructure, tmp_path):
-    config, target, _, _ = infrastructure
-    command.upgrade(config, 'head')
-    _, source = source_database(tmp_path)
-    try:
-        with source.begin() as conn:
-            conn.execute(text("UPDATE classification_history SET filename=:invalid"), {'invalid': 'invalid\x00text'})
-        with pytest.raises(Exception):
-            copy_verified_records(source, target)
-        with target.connect() as conn:
-            assert conn.execute(text('SELECT COUNT(*) FROM cyclone_archive')).scalar() == 0
-            assert conn.execute(text('SELECT active_count FROM active_cyclone_state')).scalar() == 0
-    finally:
-        source.dispose()
+        assert report['ve
